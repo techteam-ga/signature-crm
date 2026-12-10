@@ -59,6 +59,28 @@ export type CreateAssociateRegistrationResult = {
   invitationToken?: string;
 };
 
+export type AssociateJoiningLink = { linkId: string; token: string; path: string; expiresAt: string | null };
+export type ValidatedAssociateJoiningLink = {
+  linkId: string;
+  expiresAt: string | null;
+  sponsor: { displayName: string; sgId: string | null; username: string | null; rank: string | null; officeRole?: string | null };
+  allowedRanks: string[];
+};
+
+export type CurrentIdentity = {
+  id: string;
+  auth_user_id: string;
+  sg_id: string | null;
+  account_type: string;
+  office_role: string | null;
+  associate_rank: string | null;
+  account_status: string;
+  display_name: string | null;
+  mobile: string | null;
+  permissions: string[];
+};
+export type DashboardJoiningRegistrationInput = Omit<CreateAssociateRegistrationInput, "joiningMethod">;
+
 export type AssociateRegistration = {
   id: string;
   applicant_auth_user_id: string;
@@ -100,6 +122,8 @@ export type InvitationAccount = {
   sg_id: string | null;
   username: string | null;
   display_name: string;
+  account_type: string;
+  office_role: string | null;
   associate_rank: string | null;
   account_status: string;
 };
@@ -108,33 +132,15 @@ export type ValidatedInvitation = {
   invitationId: string;
   expiresAt: string;
   account: InvitationAccount;
-};
-
-export type AssociateJoiningLink = {
-  linkId: string;
-  token: string;
-  path: string;
-  expiresAt: string;
-};
-
-export type ValidatedAssociateJoiningLink = {
-  linkId: string;
-  expiresAt: string;
-  sponsor: { displayName: string; sgId: string | null; username: string | null; rank: string | null };
-  allowedRanks: string[];
-};
-
-export type CurrentIdentity = {
-  id: string;
-  auth_user_id: string;
-  sg_id: string | null;
-  account_type: string;
-  office_role: string | null;
-  associate_rank: string | null;
-  account_status: string;
-  display_name: string | null;
-  mobile: string | null;
-  permissions: string[];
+  registration: {
+    id: string;
+    proposed_rank: string | null;
+    proposed_office_role: string | null;
+  } | null;
+  sponsor: {
+    display_name: string;
+    associate_rank: string | null;
+  } | null;
 };
 
 function isApiEnvelope<T>(value: unknown): value is ApiEnvelope<T> {
@@ -202,13 +208,29 @@ async function putJson<T>(path: string, body: unknown): Promise<T> {
   return envelope.data;
 }
 
-export function getAssociateRegistrations(status?: "PENDING" | "APPROVED" | "REJECTED") {
-  const query = status ? `?status=${status}` : "";
-  return getJson<AssociateRegistration[]>(`/api/v1/associate-registrations${query}`);
+export function createAssociateJoiningLink() {
+  return postJson<AssociateJoiningLink>("/api/v1/associate-joining-links", {});
+}
+
+export function validateAssociateJoiningLink(token: string) {
+  return getJson<ValidatedAssociateJoiningLink>(`/api/v1/associate-joining-links?token=${encodeURIComponent(token)}`);
+}
+
+export function getAssociateJoiningLink(token: string) {
+  return validateAssociateJoiningLink(token);
 }
 
 export function getMyIdentity() {
   return getJson<CurrentIdentity>("/api/v1/me");
+}
+
+export function submitAssociateJoiningLink(token: string, input: DashboardJoiningRegistrationInput) {
+  return putJson<CreateAssociateRegistrationResult>(`/api/v1/associate-joining-links?token=${encodeURIComponent(token)}`, input);
+}
+
+export function getAssociateRegistrations(status?: "PENDING" | "APPROVED" | "REJECTED") {
+  const query = status ? `?status=${status}` : "";
+  return getJson<AssociateRegistration[]>(`/api/v1/associate-registrations${query}`);
 }
 
 export function getAccounts() {
@@ -236,25 +258,6 @@ export function acceptInvitation(token: string, password: string) {
 
 export function resendInvitation(accountId: string) {
   return postJson<{ invitationToken: string; expiresAt: string }>("/api/v1/auth/invitation/resend", { accountId });
-}
-
-export function createAssociateJoiningLink() {
-  return postJson<AssociateJoiningLink>("/api/v1/associate-joining-links", {});
-}
-
-export function getAssociateJoiningLink(token: string) {
-  return getJson<ValidatedAssociateJoiningLink>(`/api/v1/associate-joining-links?token=${encodeURIComponent(token)}`);
-}
-
-export function submitAssociateJoiningLink(token: string, input: {
-  email: string;
-  displayName: string;
-  mobile: string;
-  proposedRank: string;
-  applicantDetails: Record<string, unknown>;
-  declarationAccepted: true;
-}) {
-  return putJson<CreateAssociateRegistrationResult>(`/api/v1/associate-joining-links?token=${encodeURIComponent(token)}`, input);
 }
 
 export async function createAdminAccount(

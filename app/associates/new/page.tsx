@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import AddAssociateForm from "../../components/associates/AddAssociateForm";
 import DashboardShell from "../../components/DashboardShell";
 import NoAccess from "../../components/NoAccess";
-import { mockAssociateProjects } from "../../lib/associate-form-data";
-import { getAssociateCreatorContext } from "../../lib/associate-access";
+import { mockAssociateProjects, mockAssociateRanks } from "../../lib/associate-form-data";
+import { dashboards } from "../../lib/dashboards";
+import { isPendingAssociate, pickDashboard } from "../../lib/dashboard-access";
+import { canCreateAssociate, effectiveRole, PERMISSIONS } from "@/src/config/authorization/authorization";
+import type { AssociateRank } from "@/src/config/authorization/authorization";
+import { resolveIdentity } from "@/src/lib/auth/identity";
 
 export const metadata: Metadata = {
   title: "Associate Joining Form | Signature Developers CRM",
@@ -14,9 +20,28 @@ export const metadata: Metadata = {
 export const instant = false;
 
 export default async function NewAssociatePage() {
-  const context = await getAssociateCreatorContext();
-  if (!context) return <NoAccess />;
-  const { config, sponsor, rankOptions, canCreateInOfficeAssociate } = context;
+  await connection();
+  const identity = await resolveIdentity();
+  if (!identity) redirect("/login");
+
+  const dashboardRole = pickDashboard(identity);
+  const config = dashboardRole ? dashboards[dashboardRole] : null;
+  const creatorRole = effectiveRole(identity);
+  const hasCreatePermission = identity.permissions.includes(PERMISSIONS.ASSOCIATES_CREATE);
+  const canCreateInOfficeAssociate = identity.account_type === "OFFICE" && ["ADMIN", "SUPER_ADMIN"].includes(identity.office_role ?? "");
+  const rankOptions = mockAssociateRanks.filter((rank) => {
+    if (rank.value === "IN_OFFICE_ASSOCIATE") return canCreateInOfficeAssociate;
+    return Boolean(creatorRole && canCreateAssociate(creatorRole, rank.value as AssociateRank));
+  });
+  if (!config || isPendingAssociate(identity) || !hasCreatePermission || rankOptions.length === 0) return <NoAccess />;
+
+  const sponsor = identity.account_type === "OFFICE" && ["ADMIN", "SUPER_ADMIN"].includes(identity.office_role ?? "")
+    ? null
+    : {
+        name: identity.display_name ?? "",
+        id: identity.sg_id ?? "Not assigned",
+        rank: identity.office_role === "IN_OFFICE_ASSOCIATE" ? "In-Office Associate" : identity.associate_rank,
+      };
 
   return (
     <DashboardShell config={config}>

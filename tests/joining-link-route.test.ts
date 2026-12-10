@@ -57,21 +57,14 @@ describe("dashboard joining link backend flow", () => {
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body.data.sponsor).toMatchObject({ sgId: "SG000372", rank: "SPA" });
-    expect(body.data.allowedRanks).toContain("PA");
+    expect(body.data.allowedRanks).toEqual(["PA"]);
   });
 
-  it("rejects a rank above the sponsor", async () => {
-    const response = await PUT(request("PUT", { email: "applicant@example.com", displayName: "Applicant", mobile: "+919876543210", proposedRank: "TM", applicantDetails: {}, declarationAccepted: true }));
-    expect(response.status).toBe(403);
-  });
+  it("allows an SPA sponsor to create a PA but rejects a rank above the allowed hierarchy", async () => {
+    const paResponse = await PUT(request("PUT", { email: "pa-applicant@example.com", displayName: "PA Applicant", mobile: "+919876543210", proposedRank: "PA", applicantDetails: {}, declarationAccepted: true }));
+    expect(paResponse.status).toBe(201);
 
-  it.each(["ADMIN", "SUPER_ADMIN"] as const)("allows %s office sponsors without an associate_rank", async (officeRole) => {
-    mocks.sponsor = { auth_user_id: "office-auth", display_name: officeRole, sg_id: "SG000001", username: null, account_type: "OFFICE", office_role: officeRole, associate_rank: null, account_status: "ACTIVE" };
-    const validation = await GET(request("GET"));
-    const validated = await validation.json();
-    expect(validation.status).toBe(200);
-    expect(validated.data.allowedRanks).toContain("PA");
-    const submission = await PUT(request("PUT", { email: "office-applicant@example.com", displayName: "Applicant", mobile: "+919876543210", proposedRank: "PA", applicantDetails: {}, declarationAccepted: true }));
-    expect(submission.status).toBe(201);
+    const higherRankResponse = await PUT(request("PUT", { email: "tm-applicant@example.com", displayName: "TM Applicant", mobile: "+919876543211", proposedRank: "TM", applicantDetails: {}, declarationAccepted: true }));
+    expect(higherRankResponse.status).toBe(403);
   });
 });

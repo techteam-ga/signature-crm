@@ -5,7 +5,7 @@ import DashboardShell from "../components/DashboardShell";
 import NoAccess from "../components/NoAccess";
 import BookingsList from "../components/bookings/BookingsList";
 import { dashboards } from "../lib/dashboards";
-import { pickDashboard } from "../lib/dashboard-access";
+import { dashboardForIdentity, pickDashboard } from "../lib/dashboard-access";
 import { resolveIdentity } from "@/src/lib/auth/identity";
 
 export const metadata: Metadata = {
@@ -21,7 +21,7 @@ export default async function BookingsPage() {
   if (!identity) redirect("/login");
 
   const role = pickDashboard(identity);
-  const config = role ? dashboards[role] : null;
+  const config = role ? dashboardForIdentity(dashboards[role], identity) : null;
   if (!config?.sidebar.items.some((item) => item.id === "bookings")) return <NoAccess />;
 
   return (

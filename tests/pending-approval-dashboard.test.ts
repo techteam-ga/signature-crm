@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { isPendingApprovalAssociate, pickDashboard } from "../app/lib/dashboard-access";
+import { dashboardForIdentity, isPendingApprovalAssociate, pickDashboard } from "../app/lib/dashboard-access";
+import { dashboards } from "../app/lib/dashboards";
 import {
   checkApprovalStatusFromApi,
   getAdminApprovedAccountMessage,
@@ -17,12 +18,16 @@ const pendingPa = {
 describe("pending approval dashboard access", () => {
   it("recognizes a pending Associate for the restricted dashboard", () => {
     expect(isPendingApprovalAssociate(pendingPa)).toBe(true);
-    expect(pickDashboard(pendingPa)).toBeNull();
+    expect(pickDashboard(pendingPa)).toBe("pa");
+    const config = dashboardForIdentity(dashboards.pa, pendingPa);
+    expect(config.user.accountStatus).toBe("Pending Approval");
+    expect(config.sidebar.items.map((item) => item.id)).toEqual(["dashboard"]);
+    expect(config.permissions.financial).toBe(false);
   });
 
   it("never unlocks the PA dashboard when account_status is PENDING_APPROVAL even if registration is APPROVED", () => {
     expect(isPendingApprovalAssociate(pendingPa)).toBe(true);
-    expect(pickDashboard(pendingPa)).toBeNull();
+    expect(pickDashboard(pendingPa)).toBe("pa");
     expect(isAccountActivated("PENDING_APPROVAL")).toBe(false);
     expect(isAccountActivated("INVITED")).toBe(false);
     expect(isAccountActivated("ACTIVE")).toBe(true);

@@ -144,11 +144,11 @@ import { redirect } from "next/navigation";
 
 import DashboardPage from "./components/DashboardPage";
 import DashboardShell from "./components/DashboardShell";
-import PendingApprovalDashboard from "./components/PendingApprovalDashboard";
+import AssociateDashboardUnderDevelopment from "./components/AssociateDashboardUnderDevelopment";
+import PADashboard from "./components/pa/PADashboard";
 import { dashboards } from "./lib/dashboards";
-import { isPendingApprovalAssociate } from "./lib/dashboard-access";
+import { dashboardForIdentity, isAssociateDashboardUnderDevelopment, isPendingAssociate, joiningLinkSponsorForIdentity, pickDashboard } from "./lib/dashboard-access";
 import { resolveIdentity } from "@/src/lib/auth/identity";
-import { createSupabaseServerClient } from "@/src/lib/auth/supabase";
 
 async function Dashboard() {
   await connection();
@@ -159,78 +159,27 @@ async function Dashboard() {
     redirect("/login");
   }
 
-  if (identity.account_status === "PENDING_APPROVAL") {
-    if (isPendingApprovalAssociate(identity)) {
-      const supabase = await createSupabaseServerClient();
-      const { data: registration } = await supabase
-        .from("associate_registrations")
-        .select("id,status,sponsor_account_id,created_at")
-        .eq("applicant_auth_user_id", identity.auth_user_id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      return (
-        <PendingApprovalDashboard
-          identity={identity}
-          registration={registration}
-        />
-      );
-    }
-
+  if (isAssociateDashboardUnderDevelopment(identity)) {
     return (
-      <main className="mx-auto max-w-2xl p-6 sm:p-10">
-        <h1 className="text-2xl font-bold text-slate-950">No access for this account</h1>
-        <p className="mt-2 text-slate-700">This account is awaiting approval. Please contact the office.</p>
-      </main>
+      <AssociateDashboardUnderDevelopment
+        name={identity.display_name?.trim() || "Associate"}
+        rank={identity.associate_rank!}
+        accountStatus={identity.account_status}
+      />
     );
   }
 
-  if (!["ACTIVE", "RESTRICTED"].includes(identity.account_status)) {
-    redirect("/login");
-  }
+  const role = pickDashboard(identity);
+  if (!role) redirect("/login");
 
-  let role: keyof typeof dashboards;
-
-  if (identity.account_type === "OFFICE") {
-    switch (identity.office_role) {
-      case "SUPER_ADMIN":
-        role = "super-admin";
-        break;
-      case "ADMIN":
-        role = "admin";
-        break;
-      case "IN_OFFICE_ASSOCIATE":
-        role = "in-office";
-        break;
-      default:
-        redirect("/login");
-    }
-  } else if (identity.account_type === "ASSOCIATE") {
-    switch (identity.associate_rank) {
-      case "PA":
-        role = "pa";
-        break;
-      case "SPA":
-        role = "spa";
-        break;
-      case "TM":
-        role = "tm";
-        break;
-      default:
-        redirect("/login");
-    }
-  } else if (identity.account_type === "CUSTOMER") {
-    role = "customer";
-  } else {
-    redirect("/login");
-  }
-
-  const config = dashboards[role];
+  const config = dashboardForIdentity(dashboards[role], identity);
+  const joiningLinkSponsor = joiningLinkSponsorForIdentity(identity);
 
   return (
     <DashboardShell config={config}>
-      <DashboardPage config={config} />
+      {role === "pa" && !isPendingAssociate(identity)
+        ? <PADashboard config={config} />
+        : <DashboardPage config={config} joiningLinkSponsor={joiningLinkSponsor} />}
     </DashboardShell>
   );
 }
