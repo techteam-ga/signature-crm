@@ -41,3 +41,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local planning and gap tracking
+/PHASE_1_REMAINING_WORK.md
+
+# local Supabase CLI state and generated development metadata
+/supabase/.branches/
+/supabase/.temp/
+/PHASE_2_REMAINING_WORK.md

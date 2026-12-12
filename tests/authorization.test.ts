@@ -5,9 +5,11 @@ import {
   validateAuthorizationConfig,
   canCreateAssociate,
   ASSOCIATE_CREATION_MATRIX,
+  effectiveRole,
 } from "@/src/config/authorization/authorization";
 import { generateUsername } from "@/src/lib/auth/username";
 import { contributionForBooking, isJoiningRequirementMet, minimumBookingAmount, restrictedPermissionsAllowed } from "@/src/lib/auth/joining";
+import { pendingPermissionsAllowed } from "@/src/lib/auth/joining";
 describe("authorization configuration", () => {
   it("is internally valid", () =>
     expect(validateAuthorizationConfig()).toEqual([]));
@@ -37,6 +39,12 @@ describe("authorization configuration", () => {
         associate_rank: "PA",
       }),
     ).toContain(PERMISSIONS.PAYMENTS_VIEW);
+    expect(
+      permissionsFor({ account_type: "ASSOCIATE", office_role: null, associate_rank: "PA" }),
+    ).toContain(PERMISSIONS.CUSTOMERS_VIEW);
+    expect(
+      permissionsFor({ account_type: "ASSOCIATE", office_role: null, associate_rank: "PA" }),
+    ).toContain(PERMISSIONS.INVESTORS_VIEW);
   });
 });
 describe("associate creation rules", () => {
@@ -56,6 +64,10 @@ describe("associate creation rules", () => {
     expect(canCreateAssociate("SUPER_ADMIN", "CBP")).toBe(true);
     expect(canCreateAssociate("IN_OFFICE_ASSOCIATE", "CBP")).toBe(true);
   });
+  it("applies the assigned rank to an In-Office Associate", () => {
+    expect(canCreateAssociate(effectiveRole({ account_type: "OFFICE", office_role: "IN_OFFICE_ASSOCIATE", associate_rank: "SPA" })!, "PA")).toBe(true);
+    expect(canCreateAssociate(effectiveRole({ account_type: "OFFICE", office_role: "IN_OFFICE_ASSOCIATE", associate_rank: "SPA" })!, "TM")).toBe(false);
+  });
 });
 describe("username generation", () => {
   it("uses the first display-name token and SG suffix", () => {
@@ -72,6 +84,11 @@ describe("joining contribution rules", () => {
   it("restricts incomplete customer-reference associates", () => {
     expect(restrictedPermissionsAllowed("customers.create")).toBe(true);
     expect(restrictedPermissionsAllowed("reports.view")).toBe(false);
+  });
+  it("allows only dashboard access before approval", () => {
+    expect(pendingPermissionsAllowed("dashboard.view")).toBe(true);
+    expect(pendingPermissionsAllowed("customers.create")).toBe(false);
+    expect(pendingPermissionsAllowed("associates.create")).toBe(false);
   });
   it("uses the configured minimum booking amount with a safe default", () => {
     expect(minimumBookingAmount()).toBe(11000);

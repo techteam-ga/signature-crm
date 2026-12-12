@@ -58,6 +58,15 @@ export const PERMISSIONS = {
   REPORTS_VIEW: "reports.view",
   PAYMENTS_VIEW: "payments.view",
   COMMISSIONS_VIEW: "commissions.view",
+  FINANCIAL_CONFIG_VIEW: "financial_config.view",
+  FINANCIAL_CONFIG_MANAGE: "financial_config.manage",
+  FINANCIAL_TRANSACTIONS_VIEW: "financial_transactions.view",
+  FINANCIAL_TRANSACTIONS_CREATE: "financial_transactions.create",
+  COMMISSIONS_CALCULATE: "commissions.calculate",
+  COMMISSIONS_PREVIEW: "commissions.preview",
+  COMMISSION_STATEMENTS_MANAGE: "commission_statements.manage",
+  PAYMENTS_RECORD: "payments.record",
+  PAYMENTS_VERIFY: "payments.verify",
 } as const;
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 const all = Object.values(PERMISSIONS);
@@ -78,6 +87,11 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     PERMISSIONS.INVESTORS_CREATE,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.PAYMENTS_VIEW,
+    PERMISSIONS.FINANCIAL_CONFIG_VIEW,
+    PERMISSIONS.FINANCIAL_TRANSACTIONS_VIEW,
+    PERMISSIONS.COMMISSION_STATEMENTS_MANAGE,
+    PERMISSIONS.PAYMENTS_RECORD,
+    PERMISSIONS.PAYMENTS_VERIFY,
   ],
   IN_OFFICE_ASSOCIATE: [
     PERMISSIONS.DASHBOARD_VIEW,
@@ -93,7 +107,9 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     PERMISSIONS.ASSOCIATES_VIEW_PARENT,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.PAYMENTS_VIEW,
+    PERMISSIONS.CUSTOMERS_VIEW,
     PERMISSIONS.CUSTOMERS_CREATE,
+    PERMISSIONS.INVESTORS_VIEW,
     PERMISSIONS.INVESTORS_CREATE,
   ],
   SPA: [
@@ -102,7 +118,9 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     PERMISSIONS.ASSOCIATES_VIEW_PARENT,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.PAYMENTS_VIEW,
+    PERMISSIONS.CUSTOMERS_VIEW,
     PERMISSIONS.CUSTOMERS_CREATE,
+    PERMISSIONS.INVESTORS_VIEW,
     PERMISSIONS.INVESTORS_CREATE,
     PERMISSIONS.ASSOCIATES_CREATE,
   ],
@@ -112,7 +130,9 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     PERMISSIONS.ASSOCIATES_VIEW_PARENT,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.PAYMENTS_VIEW,
+    PERMISSIONS.CUSTOMERS_VIEW,
     PERMISSIONS.CUSTOMERS_CREATE,
+    PERMISSIONS.INVESTORS_VIEW,
     PERMISSIONS.INVESTORS_CREATE,
     PERMISSIONS.ASSOCIATES_CREATE,
   ],
@@ -122,7 +142,9 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     PERMISSIONS.ASSOCIATES_VIEW_PARENT,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.PAYMENTS_VIEW,
+    PERMISSIONS.CUSTOMERS_VIEW,
     PERMISSIONS.CUSTOMERS_CREATE,
+    PERMISSIONS.INVESTORS_VIEW,
     PERMISSIONS.INVESTORS_CREATE,
     PERMISSIONS.ASSOCIATES_CREATE,
   ],
@@ -132,7 +154,9 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     PERMISSIONS.ASSOCIATES_VIEW_PARENT,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.PAYMENTS_VIEW,
+    PERMISSIONS.CUSTOMERS_VIEW,
     PERMISSIONS.CUSTOMERS_CREATE,
+    PERMISSIONS.INVESTORS_VIEW,
     PERMISSIONS.INVESTORS_CREATE,
     PERMISSIONS.ASSOCIATES_CREATE,
   ],
@@ -142,7 +166,9 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     PERMISSIONS.ASSOCIATES_VIEW_PARENT,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.PAYMENTS_VIEW,
+    PERMISSIONS.CUSTOMERS_VIEW,
     PERMISSIONS.CUSTOMERS_CREATE,
+    PERMISSIONS.INVESTORS_VIEW,
     PERMISSIONS.INVESTORS_CREATE,
     PERMISSIONS.ASSOCIATES_CREATE,
   ],
@@ -152,7 +178,9 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     PERMISSIONS.ASSOCIATES_VIEW_PARENT,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.PAYMENTS_VIEW,
+    PERMISSIONS.CUSTOMERS_VIEW,
     PERMISSIONS.CUSTOMERS_CREATE,
+    PERMISSIONS.INVESTORS_VIEW,
     PERMISSIONS.INVESTORS_CREATE,
     PERMISSIONS.ASSOCIATES_CREATE,
   ],
@@ -162,7 +190,9 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     PERMISSIONS.ASSOCIATES_VIEW_PARENT,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.PAYMENTS_VIEW,
+    PERMISSIONS.CUSTOMERS_VIEW,
     PERMISSIONS.CUSTOMERS_CREATE,
+    PERMISSIONS.INVESTORS_VIEW,
     PERMISSIONS.INVESTORS_CREATE,
     PERMISSIONS.ASSOCIATES_CREATE,
   ],
@@ -172,7 +202,9 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     PERMISSIONS.ASSOCIATES_VIEW_PARENT,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.PAYMENTS_VIEW,
+    PERMISSIONS.CUSTOMERS_VIEW,
     PERMISSIONS.CUSTOMERS_CREATE,
+    PERMISSIONS.INVESTORS_VIEW,
     PERMISSIONS.INVESTORS_CREATE,
     PERMISSIONS.ASSOCIATES_CREATE,
   ],
@@ -202,7 +234,9 @@ export function effectiveRole(account: {
   associate_rank: AssociateRank | null;
 }): string | null {
   return account.account_type === "OFFICE"
-    ? account.office_role
+    ? account.office_role === "IN_OFFICE_ASSOCIATE" && account.associate_rank
+      ? account.associate_rank
+      : account.office_role
     : account.account_type === "ASSOCIATE"
       ? account.associate_rank
       : account.account_type;
@@ -212,6 +246,9 @@ export function permissionsFor(account: {
   office_role: OfficeRole | null;
   associate_rank: AssociateRank | null;
 }): readonly Permission[] {
+  if (account.account_type === "OFFICE" && account.office_role === "IN_OFFICE_ASSOCIATE" && account.associate_rank) {
+    return [...new Set([...ROLE_PERMISSIONS.IN_OFFICE_ASSOCIATE, ...ROLE_PERMISSIONS[account.associate_rank]])];
+  }
   const role = effectiveRole(account);
   return role ? (ROLE_PERMISSIONS[role] ?? []) : [];
 }

@@ -38,7 +38,7 @@ const schema = z.object({
   }
 });
 
-const invitationExpiry = () => new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+const invitationExpiry = () => new Date(Date.now() + Number(process.env.INVITATION_EXPIRY_HOURS ?? 24) * 60 * 60 * 1000).toISOString();
 
 export async function GET(request: Request) {
   const auth = await authorizeRequest(PERMISSIONS.REGISTRATIONS_VIEW);
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
   const admin = createSupabaseAdminClient();
   let query = admin
     .from("associate_registrations")
-    .select("id,applicant_auth_user_id,created_by_user_id,sponsor_account_id,proposed_rank,joining_method,status,rejection_reason,decided_by_user_id,decided_at,created_at")
+    .select("id,applicant_auth_user_id,created_by_user_id,sponsor_account_id,proposed_rank,proposed_office_role,joining_method,status,rejection_reason,decided_by_user_id,decided_at,created_at")
     .order("created_at", { ascending: false })
     .limit(100);
   if (["PENDING", "APPROVED", "REJECTED"].includes(status ?? "")) {

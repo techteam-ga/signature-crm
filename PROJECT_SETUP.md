@@ -66,6 +66,10 @@ Apply the files in [supabase/migrations](./supabase/migrations) in filename orde
 202611300007_sponsorship_relationships.sql
 202611300008_associate_joining_workflows.sql
 202611300009_attribution_and_invitation_controls.sql
+202612040010_phase1_security_hardening.sql
+202612040011_in_office_associate_registrations.sql
+202612070012_joining_links_and_pending_access.sql
+202612090013_reconcile_approved_associates.sql
 ```
 
 The repository has no Supabase CLI dependency, `config.toml`, migration npm script, seed file, or verified local/remote migration command. Therefore commands such as `supabase start`, `supabase db reset`, `supabase migration list`, `supabase link`, and `supabase db push` are not documented as repository-supported commands. Use the team's approved Supabase migration process and review the committed SQL before applying it. Do not replace committed migrations with undocumented production dashboard edits.
@@ -99,11 +103,11 @@ Only unit-level Vitest tests are configured. There are no integration or E2E scr
 
 - [ ] `npm ci`
 - [ ] Create `.env.local` from [.env.example](./.env.example)
-- [ ] Apply all eight migrations in order
+- [ ] Apply all ten migrations in order
 - [ ] Run `npm run bootstrap:super-admin`
 - [ ] Run `npm run dev`
 - [ ] Run typecheck, lint, tests, and build
-- [ ] Use [API_DOCS.md](./API_DOCS.md) for integration
+- [ ] Use [API_DOCS_1.md](./API_DOCS_1.md) for integration
 
 For the current Associate SOP, configure `MINIMUM_ASSOCIATE_BOOKING_AMOUNT` in `.env.local`. The frontend must use the filtered permissions from `/api/v1/me` or `/api/v1/permissions` and handle `403 RESTRICTED_ACCESS` by directing the Associate to the payment/booking flow.
 

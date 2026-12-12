@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import AddAssociateForm from "../../components/associates/AddAssociateForm";
 import DashboardShell from "../../components/DashboardShell";
 import NoAccess from "../../components/NoAccess";
 import { mockAssociateProjects, mockAssociateRanks } from "../../lib/associate-form-data";
-import { getAssociateCreationDashboardConfig } from "../../lib/associate-access";
+import { dashboards } from "../../lib/dashboards";
+import { isPendingAssociate, pickDashboard } from "../../lib/dashboard-access";
+import { canCreateAssociate, effectiveRole, PERMISSIONS } from "@/src/config/authorization/authorization";
+import type { AssociateRank } from "@/src/config/authorization/authorization";
+import { resolveIdentity } from "@/src/lib/auth/identity";
 
 export const metadata: Metadata = {
   title: "Associate Joining Form | Signature Developers CRM",
@@ -14,8 +20,28 @@ export const metadata: Metadata = {
 export const instant = false;
 
 export default async function NewAssociatePage() {
-  const config = await getAssociateCreationDashboardConfig();
-  if (!config) return <NoAccess />;
+  await connection();
+  const identity = await resolveIdentity();
+  if (!identity) redirect("/login");
+
+  const dashboardRole = pickDashboard(identity);
+  const config = dashboardRole ? dashboards[dashboardRole] : null;
+  const creatorRole = effectiveRole(identity);
+  const hasCreatePermission = identity.permissions.includes(PERMISSIONS.ASSOCIATES_CREATE);
+  const canCreateInOfficeAssociate = identity.account_type === "OFFICE" && ["ADMIN", "SUPER_ADMIN"].includes(identity.office_role ?? "");
+  const rankOptions = mockAssociateRanks.filter((rank) => {
+    if (rank.value === "IN_OFFICE_ASSOCIATE") return canCreateInOfficeAssociate;
+    return Boolean(creatorRole && canCreateAssociate(creatorRole, rank.value as AssociateRank));
+  });
+  if (!config || isPendingAssociate(identity) || !hasCreatePermission || rankOptions.length === 0) return <NoAccess />;
+
+  const sponsor = identity.account_type === "OFFICE" && ["ADMIN", "SUPER_ADMIN"].includes(identity.office_role ?? "")
+    ? null
+    : {
+        name: identity.display_name ?? "",
+        id: identity.sg_id ?? "Not assigned",
+        rank: identity.office_role === "IN_OFFICE_ASSOCIATE" ? "In-Office Associate" : identity.associate_rank,
+      };
 
   return (
     <DashboardShell config={config}>
@@ -31,11 +57,12 @@ export default async function NewAssociatePage() {
         </nav>
         <header>
           <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Associate Joining Form</h1>
-          <p className="mt-1.5 text-sm text-slate-600 sm:text-base">Complete the Associate joining details and select a registration method.</p>
+          <p className="mt-1.5 text-sm text-slate-600 sm:text-base">Complete the Associate joining details and submit the registration for approval.</p>
         </header>
         <AddAssociateForm
-          sponsor={null}
-          rankOptions={mockAssociateRanks}
+          sponsor={sponsor}
+          rankOptions={rankOptions}
+          canCreateInOfficeAssociate={canCreateInOfficeAssociate}
           projects={mockAssociateProjects}
           applicationDate={new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date())}
         />
